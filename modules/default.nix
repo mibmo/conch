@@ -12,9 +12,12 @@ let
     listToAttrs
     mapAttrs
     nameValuePair
+    recursiveUpdate
     ;
+  inherit (lib.customisation) callPackageWith;
   inherit (lib.lists)
     all
+    foldl
     head
     tail
     uniqueStrings
@@ -186,9 +189,19 @@ in
     attrsOrApplySystemsWithGenerator =
       maker: value: if isFunction value then conch.applySystemsWithGenerator maker value else value;
     genericGenerator = system: maker: maker (conch.makeArgs system);
-    makeArgs = system: {
-      inherit system lib;
-      pkgs = config.nixpkgs.final.${system};
-    };
+    makeArgs =
+      system:
+      let
+        pkgs = config.nixpkgs.final.${system};
+        # attribute sets to include in auto arguments in reverse order of precedence
+        auto = foldl recursiveUpdate { } [
+          pkgs
+          config.packages.${system}
+        ];
+      in
+      {
+        inherit system lib pkgs;
+        callPackage = callPackageWith auto;
+      };
   };
 }
